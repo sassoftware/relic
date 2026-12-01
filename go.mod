@@ -1,6 +1,6 @@
 module github.com/sassoftware/relic/v8
 
-go 1.22.0
+go 1.26.0
 
 require (
 	cloud.google.com/go/kms v1.20.1

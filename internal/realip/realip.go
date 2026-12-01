@@ -16,11 +16,12 @@ package realip
 import (
 	"context"
 	"crypto/x509"
-	"encoding/pem"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/sassoftware/relic/v8/internal/zhttp"
@@ -30,17 +31,31 @@ const (
 	forwardedFor   = "X-Forwarded-For"
 	forwardedHost  = "X-Forwarded-Host"
 	forwardedProto = "X-Forwarded-Proto"
-	sslClientCert  = "Ssl-Client-Cert"
 )
+
+type clientCertParser func(req *http.Request) ([]*x509.Certificate, error)
 
 // Middleware processes headers set by a trusted reverse proxy in front of the
 // server. Client IPs are checked against the provided list of networks, and the
 // "real" IP passed by the trusted proxy replaces req.RemoteAddr.
-func Middleware(trustedProxies []string) (func(http.Handler) http.Handler, error) {
+func Middleware(trustedProxies []string, clientCertHeader string) (func(http.Handler) http.Handler, error) {
 	// parse net list
 	trustedNets, err := parseTrusted(trustedProxies)
 	if err != nil {
 		return nil, err
+	}
+	var parseCerts clientCertParser
+	switch clientCertHeader {
+	case "", "none":
+		parseCerts = nil
+	case "envoy":
+		parseCerts = parseXFCC
+	case "nginx":
+		parseCerts = parseSCC
+	case "traefik":
+		parseCerts = parseTraefik
+	default:
+		return nil, errors.New("server.certheader if set must be one of: none, envoy, nginx, traefik")
 	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -48,6 +63,12 @@ func Middleware(trustedProxies []string) (func(http.Handler) http.Handler, error
 			r.RemoteAddr = remoteIP
 			if proxied {
 				ctx := context.WithValue(r.Context(), ctxKeyTrusted, proxied)
+				// attempt to parse certificate header
+				if r.TLS == nil && parseCerts != nil {
+					if trustedCerts, _ := parseCerts(r); trustedCerts != nil {
+						ctx = context.WithValue(ctx, ctxParsedCerts, trustedCerts)
+					}
+				}
 				r = r.WithContext(ctx)
 			}
 			next.ServeHTTP(w, r)
@@ -85,31 +106,9 @@ func PeerCertificates(req *http.Request) ([]*x509.Certificate, error) {
 		}
 		return nil, nil
 	}
-	certString := req.Header.Get(sslClientCert)
-	if certString == "" {
-		return nil, nil
-	}
-	certString, err := url.PathUnescape(certString)
-	if err != nil {
-		return nil, fmt.Errorf("%s: invalid URL encoding: %w", sslClientCert, err)
-	}
-	pemBytes := []byte(certString)
-	var ret []*x509.Certificate
-	for {
-		var b *pem.Block
-		b, pemBytes = pem.Decode(pemBytes)
-		if b == nil {
-			break
-		} else if b.Type != "CERTIFICATE" {
-			continue
-		}
-		cert, err := x509.ParseCertificate(b.Bytes)
-		if err != nil {
-			return nil, fmt.Errorf("%s: parsing certificate %d: %w", sslClientCert, len(ret), err)
-		}
-		ret = append(ret, cert)
-	}
-	return ret, nil
+	// Use cert parsed from request header (if present)
+	parsed, _ := req.Context().Value(ctxParsedCerts).([]*x509.Certificate)
+	return parsed, nil
 }
 
 func parseTrusted(trustedProxies []string) ([]*net.IPNet, error) {
@@ -148,7 +147,7 @@ func trustedClient(trustedNets []*net.IPNet, req *http.Request) (string, bool) {
 	// Parse all XFF headers into a single list of hops
 	var hops []string
 	for _, xff := range req.Header.Values(forwardedFor) {
-		for _, hop := range strings.Split(xff, ",") {
+		for hop := range strings.SplitSeq(xff, ",") {
 			hop = strings.TrimSpace(hop)
 			if hop != "" {
 				hops = append(hops, hop)
@@ -156,8 +155,8 @@ func trustedClient(trustedNets []*net.IPNet, req *http.Request) (string, bool) {
 		}
 	}
 	// Check each hop, starting from the closest one to us
-	for i := len(hops) - 1; i >= 0; i-- {
-		nextHop := strings.TrimSpace(hops[i])
+	for _, hop := range slices.Backward(hops) {
+		nextHop := strings.TrimSpace(hop)
 		if !hopTrusted(trustedNets, nextHop) {
 			// The previous hop is trusted but this one is not, so this is the
 			// best client IP
@@ -191,7 +190,10 @@ func hopTrusted(trustedNets []*net.IPNet, addr string) bool {
 
 type ctxKey int
 
-var ctxKeyTrusted ctxKey = 1
+var (
+	ctxKeyTrusted  ctxKey = 1
+	ctxParsedCerts ctxKey = 2
+)
 
 func requestTrusted(req *http.Request) bool {
 	trusted, _ := req.Context().Value(ctxKeyTrusted).(bool)

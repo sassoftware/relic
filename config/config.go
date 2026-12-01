@@ -105,6 +105,7 @@ type ServerConfig struct {
 
 	// IP networks of trusted reverse proxies that can front this service
 	TrustedProxies []string
+	CertHeader     string
 
 	AzureAD *ServerAzureConfig
 }

@@ -52,7 +52,7 @@ func TestTrusted(t *testing.T) {
 		t.Run(c.Case+"Multi", func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
 			req.RemoteAddr = c.IP + ":12345"
-			for _, v := range strings.Split(c.XFF, ",") {
+			for v := range strings.SplitSeq(c.XFF, ",") {
 				req.Header.Add("X-Forwarded-For", v)
 			}
 			actual, trusted := trustedClient(nets, req)

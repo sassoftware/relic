@@ -193,6 +193,15 @@ server:
   #- 127.0.0.1
   #- 10.0.0.0/30
 
+  # If a trusted reverse proxy is forwarding client certificates,
+  # select which format it is in. Note that the proxy must be configured
+  # to forward the entire certificate, not just metadata.
+  # The following are supported:
+  # - nginx
+  # - envoy
+  # - traefik
+  #certheader: envoy
+
 # Instead of including token PINs in this file, you can specify an alternate
 # "pin file" which is a YAML file holding key-value pairs where the key is the
 # name of the token and the value is the PIN.

@@ -77,7 +77,7 @@ func New(config *config.Config) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("configuration authentication: %w", err)
 	}
-	realIP, err := realip.Middleware(config.Server.TrustedProxies)
+	realIP, err := realip.Middleware(config.Server.TrustedProxies, config.Server.CertHeader)
 	if err != nil {
 		return nil, err
 	}
