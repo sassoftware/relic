@@ -26,7 +26,6 @@ require (
 	github.com/golang/snappy v1.0.0
 	github.com/google/uuid v1.6.0
 	github.com/gregjones/httpcache v0.0.0-20190611155906-901d90724c79
-	github.com/howeyc/gopass v0.0.0-20210920133722-c8aef6fb66ef
 	github.com/klauspost/compress v1.20.5
 	github.com/kr/pretty v0.3.1
 	github.com/lib/pq v1.12.3

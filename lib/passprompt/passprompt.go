@@ -17,10 +17,12 @@
 package passprompt
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"os"
 
-	"github.com/howeyc/gopass"
+	"golang.org/x/term"
 )
 
 // Interface for some means of getting a password from the user (or another source)
@@ -34,7 +36,13 @@ type PasswordGetter interface {
 type PasswordPrompt struct{}
 
 func (PasswordPrompt) GetPasswd(prompt string) (string, error) {
-	passwd, err := gopass.GetPasswdPrompt(prompt, true, os.Stdin, os.Stderr)
+	fd := int(os.Stdin.Fd())
+	if !term.IsTerminal(fd) {
+		return "", errors.New("can't read password: stdin is not a terminal")
+	}
+	_, _ = fmt.Fprint(os.Stderr, prompt)
+	passwd, err := term.ReadPassword(fd)
+	_, _ = fmt.Fprintln(os.Stderr)
 	if err == io.EOF {
 		return "", nil
 	} else if err != nil {
