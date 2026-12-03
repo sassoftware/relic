@@ -19,6 +19,7 @@ package pgptools
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 
 	"github.com/ProtonMail/go-crypto/openpgp/armor"
@@ -72,10 +73,15 @@ func writeOnePass(w io.Writer, sig []byte) error {
 	}
 	// parse
 	op := packet.OnePassSignature{
+		Version:    3,
 		SigType:    pkt.SigType,
 		Hash:       pkt.Hash,
 		PubKeyAlgo: pkt.PubKeyAlgo,
 		IsLast:     true,
+	}
+	if pkt.Version >= 6 {
+		// TODO
+		return fmt.Errorf("unsupported signature version %d", pkt.Version)
 	}
 	if pkt.IssuerKeyId != nil {
 		op.KeyId = *pkt.IssuerKeyId
