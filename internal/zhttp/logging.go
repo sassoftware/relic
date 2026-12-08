@@ -2,16 +2,12 @@ package zhttp
 
 import (
 	"context"
-	"fmt"
-	stdlog "log"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
-	"github.com/sassoftware/relic/v8/internal/logrotate"
 )
 
 type ctxKey int
@@ -20,44 +16,6 @@ var (
 	ctxAccessCallbacks ctxKey = 1
 	ctxDontLog         ctxKey = 2
 )
-
-const rfc3339Milli = "2006-01-02T15:04:05.000Z07:00" // RFC3339 with 3 decimal places, padded
-
-// SetupLogging initializes zerolog with reasonable defaults
-func SetupLogging(levelName, logFile string) error {
-	zerolog.TimeFieldFormat = rfc3339Milli
-	zerolog.DurationFieldInteger = true
-	switch logFile {
-	case "-":
-		// write JSON to stderr
-	case "":
-		// write pretty text to stderr
-		log.Logger = log.Logger.Output(zerolog.ConsoleWriter{
-			Out:        os.Stderr,
-			TimeFormat: "15:04:05",
-		})
-	default:
-		// write JSON to file
-		w, err := logrotate.NewWriter(logFile)
-		if err != nil {
-			return fmt.Errorf("log_file: %w", err)
-		}
-		log.Logger = log.Logger.Output(w)
-	}
-	// set default log level
-	if levelName == "" {
-		levelName = zerolog.InfoLevel.String()
-	}
-	level, err := zerolog.ParseLevel(levelName)
-	if err != nil {
-		return fmt.Errorf("log_level: %w", err)
-	}
-	log.Logger = log.Logger.Level(level)
-	// pass stdlib logger through
-	stdlog.SetFlags(0)
-	stdlog.SetOutput(log.Logger)
-	return nil
-}
 
 // LoggingMiddleware creates a logging context for each request, and emits an
 // access log entry at the completion of the request.

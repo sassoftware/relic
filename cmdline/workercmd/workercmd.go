@@ -18,7 +18,6 @@ package workercmd
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -80,9 +79,7 @@ func runWorker(tokenName string) error {
 	if err != nil {
 		return err
 	}
-	if err := zhttp.SetupLogging(cfg.Server.LogLevel, cfg.Server.LogFile); err != nil {
-		return fmt.Errorf("configuring logging: %w", err)
-	}
+	zhttp.SetupLogging(cfg.Server.LogLevel, zhttp.WithLogFile(cfg.Server.LogFile))
 	log.Logger.UpdateContext(func(c zerolog.Context) zerolog.Context {
 		return c.Str("token", tokenName).Int("pid", os.Getpid())
 	})

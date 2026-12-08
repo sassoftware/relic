@@ -40,6 +40,7 @@ type Server struct {
 	tokens  map[string]token.Token
 	auth    authmodel.Authenticator
 	realIP  func(http.Handler) http.Handler
+	checks  zhttp.CheckManager
 }
 
 func (s *Server) Handler() http.Handler {
@@ -49,7 +50,8 @@ func (s *Server) Handler() http.Handler {
 	r.Use(zhttp.RecoveryMiddleware)
 	r.Use(compresshttp.Middleware)
 	// unauthenticated methods
-	r.Get("/health", s.serveHealth)
+	r.Get("/health", s.checks.Handler)
+	r.Get("/alive", zhttp.Alive)
 	r.Get("/directory", handleFunc(s.serveDirectory))
 	// authenticated methods
 	a := r.With(authmodel.Middleware(s.auth))
@@ -95,9 +97,7 @@ func New(config *config.Config) (*Server, error) {
 		}
 		return nil, err
 	}
-	if err := s.startHealthCheck(); err != nil {
-		return nil, err
-	}
+	s.startHealthCheck()
 	return s, nil
 }
 

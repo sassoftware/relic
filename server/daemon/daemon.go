@@ -85,9 +85,7 @@ func getListener(index uint, laddr string, tconf *tls.Config) (net.Listener, err
 }
 
 func New(config *config.Config, test bool) (*Daemon, error) {
-	if err := zhttp.SetupLogging(config.Server.LogLevel, config.Server.LogFile); err != nil {
-		return nil, fmt.Errorf("configuring logging: %w", err)
-	}
+	zhttp.SetupLogging(config.Server.LogLevel, zhttp.WithLogFile(config.Server.LogFile))
 	srv, err := server.New(config)
 	if err != nil {
 		return nil, err
