@@ -27,7 +27,6 @@ import (
 	"os"
 	"time"
 
-	"golang.org/x/net/http2"
 	"golang.org/x/sync/errgroup"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -64,12 +63,11 @@ func makeTLSConfig(config *config.Config) (*tls.Config, error) {
 	}
 
 	tconf := &tls.Config{
-		Certificates:             []tls.Certificate{cert.TLS()},
-		PreferServerCipherSuites: true,
-		SessionTicketsDisabled:   true,
-		ClientAuth:               tls.RequestClientCert,
-		MinVersion:               tls.VersionTLS12,
-		KeyLogWriter:             keyLog,
+		Certificates:           []tls.Certificate{cert.TLS()},
+		SessionTicketsDisabled: true,
+		ClientAuth:             tls.RequestClientCert,
+		MinVersion:             tls.VersionTLS12,
+		KeyLogWriter:           keyLog,
 	}
 	x509tools.SetKeyLogFile(tconf)
 	return tconf, nil
@@ -108,9 +106,6 @@ func New(config *config.Config, test bool) (*Daemon, error) {
 			return nil, err
 		}
 		httpServer.TLSConfig = tconf
-		if err := http2.ConfigureServer(httpServer, nil); err != nil {
-			return nil, err
-		}
 	}
 	if test {
 		srv.Close()

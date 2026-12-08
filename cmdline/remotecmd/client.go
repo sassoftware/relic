@@ -29,7 +29,6 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/net/http2"
 	"golang.org/x/oauth2"
 
 	"github.com/sassoftware/relic/v8/cmdline/shared"
@@ -71,9 +70,10 @@ func newClient() (*client, error) {
 	dialer := &net.Dialer{
 		Timeout: time.Duration(cfg.ConnectTimeout) * time.Second,
 	}
-	transport := &http.Transport{TLSClientConfig: tconf, DialContext: dialer.DialContext}
-	if err := http2.ConfigureTransport(transport); err != nil {
-		return nil, err
+	transport := &http.Transport{
+		TLSClientConfig:   tconf,
+		DialContext:       dialer.DialContext,
+		ForceAttemptHTTP2: true,
 	}
 	client := &client{
 		config: cfg,
