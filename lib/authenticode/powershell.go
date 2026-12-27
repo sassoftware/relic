@@ -116,6 +116,13 @@ func DigestPowershell(r io.Reader, style PsSigStyle, hash crypto.Hash) (*PsDiges
 		}
 		if line == first {
 			// remove EOL from previous line
+			eolSize := 2
+			if isUtf16 {
+				eolSize = 4
+			}
+			if len(saved) < eolSize {
+				return nil, errors.New("powershell signature marker is not preceded by a line ending")
+			}
 			if isUtf16 {
 				saved = saved[:len(saved)-4]
 				sigSize = 4
